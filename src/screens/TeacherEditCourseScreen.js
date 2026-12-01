@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Platform,
+  KeyboardAvoidingView,
   useWindowDimensions,
   Modal,
   Pressable,
@@ -157,6 +158,7 @@ export default function TeacherEditCourseScreen({
   onBack,
   onSave,
   onViewCourse,
+  onRegisterBackHandler,
 }) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -360,6 +362,20 @@ export default function TeacherEditCourseScreen({
     }
   };
 
+  const handleBackRef = useRef(handleBack);
+  handleBackRef.current = handleBack;
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return undefined;
+    return onRegisterBackHandler(() => {
+      if (currentStep === 2 || currentStep === 3 || currentStep === 4) {
+        handleBackRef.current();
+        return true;
+      }
+      return false;
+    });
+  }, [onRegisterBackHandler, currentStep]);
+
   const handleContinue = () => {
     if (currentStep === 1) transitionToStep(2, 1);
     else if (currentStep === 2) transitionToStep(3, 1);
@@ -493,7 +509,11 @@ export default function TeacherEditCourseScreen({
           </View>
         )}
 
-        {/* Scrollable Content for Each Step with Smooth Animation */}
+        {/* Scrollable Content for Each Step with Keyboard Avoidance */}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1 }}
+        >
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={[
@@ -993,6 +1013,7 @@ export default function TeacherEditCourseScreen({
             </Animated.View>
           </View>
         </ScrollView>
+        </KeyboardAvoidingView>
 
         {/* Bottom Action Floating Bar */}
         <View

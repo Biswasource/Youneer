@@ -8,6 +8,7 @@ import {
   Animated,
   PanResponder,
   Platform,
+  ScrollView,
   useWindowDimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -152,14 +153,19 @@ export default function ProfileCompletedScreen({
         resizeMode="contain"
       />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Bar: Back Button + All-Green 3-Step Completed Progress Bar */}
         <View style={styles.topBar}>
           <BackButton onPress={onBack} size={32} />
           <ProgressBar step={4} totalSteps={3} style={styles.progressContainer} />
         </View>
 
-        <View style={styles.mainBody}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.mainBody}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
           {/* Centered Completion Headings */}
           <View style={styles.headingBlock}>
             <Text style={[styles.title, isSmallScreen && { fontSize: 18 }]}>
@@ -268,7 +274,7 @@ export default function ProfileCompletedScreen({
               Get set to embark on your journey! You’re all set and ready to take off.
             </Text>
           </View>
-        </View>
+        </ScrollView>
 
         {/* Bottom Fixed Continue Button */}
         <View
@@ -326,7 +332,7 @@ const styles = StyleSheet.create({
     marginLeft: 14,
   },
   mainBody: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'space-between',
     paddingHorizontal: 24,
     paddingTop: 22,

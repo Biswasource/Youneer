@@ -79,7 +79,7 @@ export default function TeacherStudentsScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" translucent backgroundColor="transparent" />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Header Bar: Back Button, Title, Notification Bell */}
         <View style={styles.topBar}>
           <BackButton onPress={onBack} size={34} />
@@ -133,6 +133,7 @@ export default function TeacherStudentsScreen({
             { paddingBottom: 110 + insets.bottom },
           ]}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           {/* Section Heading & Subtitle */}
           <Text style={styles.sectionHeading}>
@@ -695,6 +696,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     backgroundColor: '#ffffff',
     width: '92%',
+    maxWidth: 460,
     height: 66,
     borderRadius: 33,
     shadowColor: '#000',

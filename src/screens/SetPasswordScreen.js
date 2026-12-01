@@ -88,7 +88,7 @@ export default function SetPasswordScreen({
         resizeMode="contain"
       />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Navigation Bar: Back Button & 3-Step Progress (Step 3 Active) */}
         <View style={styles.topBar}>
           <BackButton onPress={onBack} size={32} />

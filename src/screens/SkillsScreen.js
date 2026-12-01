@@ -89,25 +89,27 @@ export default function SkillsScreen({
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
 
-  // Pre-populated with reference mockup skills
-  const [skills, setSkills] = useState([
-    { id: '1', name: 'Coding', score: 6 },
-    { id: '2', name: 'cooking', score: 7.5 },
-
-  ]);
+  const [skills, setSkills] = useState(
+    Array.isArray(userProfile.skills) ? userProfile.skills : []
+  );
 
   const [newSkillText, setNewSkillText] = useState('');
   const [newSkillScore, setNewSkillScore] = useState('7');
 
-  // Pre-populated with reference mockup certificates
-  const [certificates, setCertificates] = useState([
-    { id: '1', name: 'Certificate Name1.pdf' },
-    { id: '2', name: 'Certificate Name1.pdf' },
-  ]);
+  const [certificates, setCertificates] = useState(
+    Array.isArray(userProfile.certificates) ? userProfile.certificates : []
+  );
 
-  const [certInputText, setCertInputText] = useState('Mathematics Olympiad');
+  const [certInputText, setCertInputText] = useState('');
   const [certPickerVisible, setCertPickerVisible] = useState(false);
-  const [selectedTests, setSelectedTests] = useState([]);
+  const [selectedTests, setSelectedTests] = useState(
+    Array.isArray(userProfile.takenTests) ? userProfile.takenTests : []
+  );
+  const [errors, setErrors] = useState({});
+
+  const clearError = (field) => {
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: '' } : prev));
+  };
 
   const toggleTest = (testName) => {
     setSelectedTests((prev) =>
@@ -128,6 +130,7 @@ export default function SkillsScreen({
     };
     setSkills((prev) => [...prev, newEntry]);
     setNewSkillText('');
+    clearError('skills');
   };
 
   // Remove a skill
@@ -143,6 +146,7 @@ export default function SkillsScreen({
       ? raw.trim()
       : `${raw.trim()}.pdf`;
     setCertificates((prev) => [...prev, { id: Date.now().toString(), name }]);
+    clearError('certificates');
     if (typeof overrideName !== 'string') {
       setCertInputText('');
     }
@@ -158,10 +162,45 @@ export default function SkillsScreen({
   const isMaxCertificates = certificates.length >= 3;
 
   const handleContinue = () => {
+    let finalSkills = [...skills];
+    if (newSkillText.trim() && finalSkills.length < 5) {
+      const scoreVal = parseFloat(newSkillScore) || 7;
+      finalSkills.push({
+        id: `${Date.now()}_skill`,
+        name: newSkillText.trim(),
+        score: Math.min(Math.max(scoreVal, 1), 10),
+      });
+      setSkills(finalSkills);
+      setNewSkillText('');
+    }
+
+    let finalCertificates = [...certificates];
+    if (certInputText.trim() && finalCertificates.length < 3) {
+      const name = certInputText.trim().toLowerCase().endsWith('.pdf')
+        ? certInputText.trim()
+        : `${certInputText.trim()}.pdf`;
+      finalCertificates.push({ id: `${Date.now()}_cert`, name });
+      setCertificates(finalCertificates);
+      setCertInputText('');
+    }
+
+    const nextErrors = {};
+    if (finalSkills.length === 0) {
+      nextErrors.skills = 'Please add at least one skill';
+    }
+    if (finalCertificates.length === 0) {
+      nextErrors.certificates = 'Please add at least one certification';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+
     if (onContinue) {
       onContinue({
-        skills,
-        certificates,
+        skills: finalSkills,
+        certificates: finalCertificates,
         takenTests: selectedTests,
       });
     } else if (onBack) {
@@ -180,7 +219,7 @@ export default function SkillsScreen({
         style={styles.backgroundGradient}
       />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Header: Back Button & 3-Step Progress Bar (Step 2 Active) */}
         <View style={styles.topBar}>
           <BackButton onPress={onBack} size={32} />
@@ -202,23 +241,35 @@ export default function SkillsScreen({
             {/* Screen Main Title */}
             <Text style={styles.screenTitle}>Completing Profile</Text>
 
+            {Object.keys(errors).length > 0 && (
+              <View style={styles.errorBanner}>
+                <Text style={styles.errorBannerText}>
+                  Please complete all required sections marked with *
+                </Text>
+              </View>
+            )}
+
             {/* Section: Skills */}
             <Text style={styles.sectionHeader}>Skills</Text>
 
             {/* Sub-label: What skills do you already have? (Top 5) */}
             <Text style={styles.fieldLabel}>
-              What skills do you already have? (Top 5)
+              What skills do you already have? (Top 5){' '}
+              <Text style={styles.asterisk}>*</Text>
             </Text>
 
             {/* Skill Input Box */}
-            <View style={styles.inputBox}>
+            <View style={[styles.inputBox, errors.skills && styles.inputBoxError]}>
               <TextInput
                 style={[
                   styles.textInput,
                   (isMaxSkills || !newSkillText) && styles.italicInput,
                 ]}
                 value={isMaxSkills ? '' : newSkillText}
-                onChangeText={setNewSkillText}
+                onChangeText={(val) => {
+                  setNewSkillText(val);
+                  if (val.trim()) clearError('skills');
+                }}
                 placeholder={
                   isMaxSkills
                     ? 'to add more, please delete some items.'
@@ -245,6 +296,9 @@ export default function SkillsScreen({
                 </TouchableOpacity>
               )}
             </View>
+            {!!errors.skills && (
+              <Text style={styles.errorText}>{errors.skills}</Text>
+            )}
 
             {/* Skills Numbered List with Rating Meter & Delete */}
             <View style={styles.skillsListContainer}>
@@ -296,18 +350,26 @@ export default function SkillsScreen({
             {/* Section: Certifications */}
             <View style={styles.certSection}>
               <Text style={styles.fieldLabel}>
-                Do you have any certification? (Add 3 certificate)
+                Do you have any certification? (Add 3 certificate){' '}
                 <Text style={styles.asterisk}>*</Text>
               </Text>
 
               {/* File Upload Input Box */}
-              <View style={styles.inputBox}>
+              <View
+                style={[
+                  styles.inputBox,
+                  errors.certificates && styles.inputBoxError,
+                ]}
+              >
                 <View style={styles.certUploadLeft}>
                   <PdfFileIcon size={18} />
                   <TextInput
                     style={[styles.textInput, !certInputText && styles.italicInput]}
                     value={certInputText}
-                    onChangeText={setCertInputText}
+                    onChangeText={(val) => {
+                      setCertInputText(val);
+                      if (val.trim()) clearError('certificates');
+                    }}
                     placeholder={
                       isMaxCertificates
                         ? 'Maximum 3 certificates added'
@@ -358,6 +420,9 @@ export default function SkillsScreen({
                   )}
                 </View>
               </View>
+              {!!errors.certificates && (
+                <Text style={styles.errorText}>{errors.certificates}</Text>
+              )}
 
               {/* Uploaded Certificates List with PDF File Icons */}
               <View style={styles.certsListContainer}>
@@ -713,6 +778,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: '100%',
+    maxWidth: 380,
     backgroundColor: '#ffffff',
     borderRadius: 20,
     padding: 18,
@@ -791,6 +857,30 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: '#f1f5f9',
+  },
+  inputBoxError: {
+    borderColor: '#ef4444',
+    backgroundColor: '#fef2f2',
+  },
+  errorText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#dc2626',
+    marginTop: 5,
+  },
+  errorBanner: {
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 14,
+  },
+  errorBannerText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#dc2626',
   },
 });
 

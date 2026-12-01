@@ -69,12 +69,18 @@ export default function GoalsScreen({
   const [fiveYearVision, setFiveYearVision] = useState(
     userProfile.fiveYearVision || ''
   );
+  const [errors, setErrors] = useState({});
+
+  const clearError = (field) => {
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: '' } : prev));
+  };
 
   // Handlers for Career Goals
   const handleAddCareer = () => {
     if (!newCareerInput.trim() || careerGoals.length >= 3) return;
     setCareerGoals((prev) => [...prev, newCareerInput.trim()]);
     setNewCareerInput('');
+    clearError('careerGoals');
   };
   const handleRemoveCareer = (index) => {
     setCareerGoals((prev) => prev.filter((_, i) => i !== index));
@@ -101,13 +107,50 @@ export default function GoalsScreen({
   };
 
   const handleContinue = () => {
+    const finalCareers = [...careerGoals];
+    if (newCareerInput.trim() && finalCareers.length < 3) {
+      finalCareers.push(newCareerInput.trim());
+      setCareerGoals(finalCareers);
+      setNewCareerInput('');
+    }
+
+    const finalColleges = [...targetColleges];
+    if (newCollegeInput.trim() && finalColleges.length < 3) {
+      finalColleges.push(newCollegeInput.trim());
+      setTargetColleges(finalColleges);
+      setNewCollegeInput('');
+    }
+
+    const finalCourses = [...targetCourses];
+    if (newCourseInput.trim() && finalCourses.length < 3) {
+      finalCourses.push(newCourseInput.trim());
+      setTargetCourses(finalCourses);
+      setNewCourseInput('');
+    }
+
+    const nextErrors = {};
+    if (!selectedEducationType) {
+      nextErrors.selectedEducationType = 'Please select an education type';
+    }
+    if (finalCareers.length === 0) {
+      nextErrors.careerGoals = 'Please add at least one career goal';
+    }
+    if (!fiveYearVision.trim()) {
+      nextErrors.fiveYearVision = 'Please describe your 5-year vision';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+
     if (onContinue) {
       onContinue({
         selectedEducationType,
-        careerGoals,
-        targetColleges,
-        targetCourses,
-        fiveYearVision,
+        careerGoals: finalCareers,
+        targetColleges: finalColleges,
+        targetCourses: finalCourses,
+        fiveYearVision: fiveYearVision.trim(),
       });
     } else if (onBack) {
       onBack();
@@ -125,7 +168,7 @@ export default function GoalsScreen({
         style={styles.backgroundGradient}
       />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Header: Back Button & 3-Step Progress Bar (Step 3 Active) */}
         <View style={styles.topBar}>
           <BackButton onPress={onBack} size={32} />
@@ -146,6 +189,14 @@ export default function GoalsScreen({
           >
             {/* Screen Main Title */}
             <Text style={styles.screenTitle}>Completing Profile</Text>
+
+            {Object.keys(errors).length > 0 && (
+              <View style={styles.errorBanner}>
+                <Text style={styles.errorBannerText}>
+                  Please complete all required fields marked with *
+                </Text>
+              </View>
+            )}
 
             {/* Section: Goals */}
             <Text style={styles.sectionHeader}>Goals</Text>
@@ -168,9 +219,10 @@ export default function GoalsScreen({
                         isSelected && styles.typeChipSelected,
                       ]}
                       activeOpacity={0.75}
-                      onPress={() =>
-                        setSelectedEducationType(isSelected ? null : type)
-                      }
+                      onPress={() => {
+                        setSelectedEducationType(isSelected ? null : type);
+                        if (!isSelected) clearError('selectedEducationType');
+                      }}
                     >
                       <Text
                         style={[
@@ -197,23 +249,34 @@ export default function GoalsScreen({
                   );
                 })}
               </View>
+              {!!errors.selectedEducationType && (
+                <Text style={styles.errorText}>
+                  {errors.selectedEducationType}
+                </Text>
+              )}
             </View>
 
             {/* Field 2: What do you want to become? (Top 3) */}
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>
-                What do you want to become? (Top 3)
+                What do you want to become? (Top 3){' '}
+                <Text style={styles.asterisk}>*</Text>
               </Text>
 
               {/* Input Box */}
-              <View style={styles.inputBox}>
+              <View
+                style={[styles.inputBox, errors.careerGoals && styles.inputBoxError]}
+              >
                 <TextInput
                   style={[
                     styles.textInput,
                     (careerGoals.length >= 3 || !newCareerInput) && styles.italicInput,
                   ]}
                   value={careerGoals.length >= 3 ? '' : newCareerInput}
-                  onChangeText={setNewCareerInput}
+                  onChangeText={(val) => {
+                    setNewCareerInput(val);
+                    if (val.trim()) clearError('careerGoals');
+                  }}
                   placeholder={
                     careerGoals.length >= 3
                       ? 'to add more, please delete some items.'
@@ -240,6 +303,9 @@ export default function GoalsScreen({
                   </TouchableOpacity>
                 )}
               </View>
+              {!!errors.careerGoals && (
+                <Text style={styles.errorText}>{errors.careerGoals}</Text>
+              )}
 
               {/* Tag Badges List */}
               {careerGoals.length > 0 && (
@@ -414,11 +480,19 @@ export default function GoalsScreen({
                 <Text style={styles.asterisk}>*</Text>
               </Text>
 
-              <View style={styles.textAreaBox}>
+              <View
+                style={[
+                  styles.textAreaBox,
+                  errors.fiveYearVision && styles.inputBoxError,
+                ]}
+              >
                 <TextInput
                   style={[styles.textAreaInput, !fiveYearVision && styles.italicInput]}
                   value={fiveYearVision}
-                  onChangeText={setFiveYearVision}
+                  onChangeText={(val) => {
+                    setFiveYearVision(val);
+                    if (val.trim()) clearError('fiveYearVision');
+                  }}
                   placeholder="type...|"
                   placeholderTextColor="#9ca3af"
                   multiline
@@ -426,6 +500,9 @@ export default function GoalsScreen({
                   textAlignVertical="top"
                 />
               </View>
+              {!!errors.fiveYearVision && (
+                <Text style={styles.errorText}>{errors.fiveYearVision}</Text>
+              )}
             </View>
 
             <View style={{ height: 24 }} />
@@ -612,5 +689,29 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: '#f1f5f9',
+  },
+  inputBoxError: {
+    borderColor: '#ef4444',
+    backgroundColor: '#fef2f2',
+  },
+  errorText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#dc2626',
+    marginTop: 5,
+  },
+  errorBanner: {
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 14,
+  },
+  errorBannerText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#dc2626',
   },
 });

@@ -285,7 +285,7 @@ export default function TeacherHomeScreen({
         />
       </View>
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Centered Search Bar */}
         <View style={styles.searchBarContainer}>
           <View style={styles.searchBar}>
@@ -327,6 +327,7 @@ export default function TeacherHomeScreen({
             { paddingBottom: 110 + insets.bottom },
           ]}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           {/* Welcome Text */}
           <View style={styles.welcomeSection}>
@@ -1278,6 +1279,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-around",
     backgroundColor: "#ffffff",
     width: "92%",
+    maxWidth: 460,
     height: 66,
     borderRadius: 33,
     shadowColor: "#000",

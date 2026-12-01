@@ -50,7 +50,7 @@ export default function TeacherPremiumScreen({
         />
       </View>
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Header Bar */}
         <View style={styles.topBar}>
           <BackButton onPress={onBack} size={34} />

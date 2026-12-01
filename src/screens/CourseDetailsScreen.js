@@ -118,7 +118,7 @@ export default function CourseDetailsScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" translucent backgroundColor="transparent" />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Header Bar: Back Button, Title, Notification Bell */}
         <View style={styles.topBar}>
           <BackButton onPress={onBack} size={34} />

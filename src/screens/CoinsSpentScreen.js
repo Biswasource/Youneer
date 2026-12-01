@@ -172,7 +172,7 @@ export default function CoinsSpentScreen({
         />
       </View>
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={[

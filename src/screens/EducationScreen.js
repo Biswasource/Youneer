@@ -56,15 +56,22 @@ export default function EducationScreen({
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
 
-  // Form State
-  const [dob, setDob] = useState('');
-  const [pinCode, setPinCode] = useState('');
-  const [country, setCountry] = useState(userProfile.country || 'Jordan');
-  const [selectedEducationType, setSelectedEducationType] = useState('Full-time');
+  // Form State (preserving previously entered values)
+  const [dob, setDob] = useState(userProfile.dob || '');
+  const [pinCode, setPinCode] = useState(userProfile.pinCode || '');
+  const [country, setCountry] = useState(userProfile.country || '');
+  const [selectedEducationType, setSelectedEducationType] = useState(
+    userProfile.selectedEducationType || 'Full-time'
+  );
   const [schoolName, setSchoolName] = useState(userProfile.schoolName || '');
-  const [boardName, setBoardName] = useState(userProfile.board || '');
-  const [subject, setSubject] = useState('');
-  const [academicScore, setAcademicScore] = useState('');
+  const [boardName, setBoardName] = useState(
+    userProfile.boardName || userProfile.board || ''
+  );
+  const [subject, setSubject] = useState(userProfile.subject || '');
+  const [academicScore, setAcademicScore] = useState(
+    userProfile.academicScore || ''
+  );
+  const [errors, setErrors] = useState({});
 
   // Dropdown Picker Modals
   const [modalType, setModalType] = useState(null); // 'board' | 'country' | 'dob'
@@ -72,31 +79,58 @@ export default function EducationScreen({
   const [tempMonth, setTempMonth] = useState('Aug');
   const [tempYear, setTempYear] = useState('2008');
 
+  const clearError = (field) => {
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: '' } : prev));
+  };
+
   const handleSelectOption = (value) => {
     if (modalType === 'board') {
       setBoardName(value);
+      clearError('boardName');
     } else if (modalType === 'country') {
       setCountry(value);
+      clearError('country');
     }
     setModalType(null);
   };
 
   const handleConfirmDob = () => {
     setDob(`${tempDay} ${tempMonth} ${tempYear}`);
+    clearError('dob');
     setModalType(null);
   };
 
   const handleContinue = () => {
+    const nextErrors = {};
+    if (!dob.trim()) nextErrors.dob = 'Date of birth is required';
+    if (!pinCode.trim()) nextErrors.pinCode = 'Pin code is required';
+    if (!country.trim()) nextErrors.country = 'Country is required';
+    if (!selectedEducationType) {
+      nextErrors.selectedEducationType = 'Education type is required';
+    }
+    if (!schoolName.trim()) nextErrors.schoolName = 'School name is required';
+    if (!boardName.trim()) nextErrors.boardName = 'Board name is required';
+    if (!subject.trim()) nextErrors.subject = 'Please enter at least one subject';
+    if (!academicScore.trim()) {
+      nextErrors.academicScore = 'Academic score is required';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+
     if (onContinue) {
       onContinue({
-        dob,
-        pinCode,
-        country,
+        dob: dob.trim(),
+        pinCode: pinCode.trim(),
+        country: country.trim(),
         selectedEducationType,
-        schoolName,
-        boardName,
-        subject,
-        academicScore,
+        schoolName: schoolName.trim(),
+        boardName: boardName.trim(),
+        board: boardName.trim(),
+        subject: subject.trim(),
+        academicScore: academicScore.trim(),
       });
     } else if (onBack) {
       onBack();
@@ -114,7 +148,7 @@ export default function EducationScreen({
         style={styles.backgroundGradient}
       />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Header: Back Button & 3-Step Progress Bar */}
         <View style={styles.topBar}>
           <BackButton onPress={onBack} size={32} />
@@ -136,14 +170,24 @@ export default function EducationScreen({
             {/* Screen Main Title */}
             <Text style={styles.screenTitle}>Completing Profile</Text>
 
+            {Object.keys(errors).length > 0 && (
+              <View style={styles.errorBanner}>
+                <Text style={styles.errorBannerText}>
+                  Please fill all required fields marked with *
+                </Text>
+              </View>
+            )}
+
             {/* Section 1: Education */}
             <Text style={styles.sectionHeader}>Education</Text>
 
             {/* Field: Date of Birth */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Date of Birth</Text>
+              <Text style={styles.fieldLabel}>
+                Date of Birth <Text style={styles.asterisk}>*</Text>
+              </Text>
               <TouchableOpacity
-                style={styles.inputBox}
+                style={[styles.inputBox, errors.dob && styles.inputBoxError]}
                 activeOpacity={0.75}
                 onPress={() => setModalType('dob')}
               >
@@ -179,36 +223,57 @@ export default function EducationScreen({
                   <Circle cx="12" cy="18" r="1" fill="#1e293b" />
                 </Svg>
               </TouchableOpacity>
+              {!!errors.dob && <Text style={styles.errorText}>{errors.dob}</Text>}
             </View>
 
             {/* Row: Pin Code & Country */}
             <View style={styles.rowTwoCols}>
               {/* Pin Code */}
               <View style={[styles.fieldGroup, { flex: 1 }]}>
-                <Text style={styles.fieldLabel}>Pin Code</Text>
-                <View style={styles.inputBox}>
+                <Text style={styles.fieldLabel}>
+                  Pin Code <Text style={styles.asterisk}>*</Text>
+                </Text>
+                <View style={[styles.inputBox, errors.pinCode && styles.inputBoxError]}>
                   <TextInput
                     style={styles.textInput}
                     value={pinCode}
-                    onChangeText={setPinCode}
-                    placeholder=""
+                    onChangeText={(val) => {
+                      setPinCode(val);
+                      clearError('pinCode');
+                    }}
+                    placeholder="add pin code"
+                    placeholderTextColor="#9ca3af"
                     keyboardType="number-pad"
                   />
                 </View>
+                {!!errors.pinCode && (
+                  <Text style={styles.errorText}>{errors.pinCode}</Text>
+                )}
               </View>
 
               {/* Country */}
               <View style={[styles.fieldGroup, { flex: 1 }]}>
-                <Text style={styles.fieldLabel}>Country</Text>
+                <Text style={styles.fieldLabel}>
+                  Country <Text style={styles.asterisk}>*</Text>
+                </Text>
                 <TouchableOpacity
-                  style={styles.inputBox}
+                  style={[styles.inputBox, errors.country && styles.inputBoxError]}
                   activeOpacity={0.75}
                   onPress={() => setModalType('country')}
                 >
-                  <Text style={styles.inputText} numberOfLines={1}>
-                    {country || 'Country'}
+                  <Text
+                    style={[
+                      styles.inputText,
+                      !country && styles.placeholderText,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {country || 'Select country'}
                   </Text>
                 </TouchableOpacity>
+                {!!errors.country && (
+                  <Text style={styles.errorText}>{errors.country}</Text>
+                )}
               </View>
             </View>
 
@@ -233,7 +298,10 @@ export default function EducationScreen({
                         isSelected && styles.chipPillSelected,
                       ]}
                       activeOpacity={0.75}
-                      onPress={() => setSelectedEducationType(type)}
+                      onPress={() => {
+                        setSelectedEducationType(type);
+                        clearError('selectedEducationType');
+                      }}
                     >
                       <Text
                         style={[
@@ -247,16 +315,24 @@ export default function EducationScreen({
                   );
                 })}
               </View>
+              {!!errors.selectedEducationType && (
+                <Text style={styles.errorText}>{errors.selectedEducationType}</Text>
+              )}
             </View>
 
             {/* Field: School Name */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>School Name</Text>
-              <View style={styles.inputBox}>
+              <Text style={styles.fieldLabel}>
+                School Name <Text style={styles.asterisk}>*</Text>
+              </Text>
+              <View style={[styles.inputBox, errors.schoolName && styles.inputBoxError]}>
                 <TextInput
                   style={[styles.textInput, styles.italicInput]}
                   value={schoolName}
-                  onChangeText={setSchoolName}
+                  onChangeText={(val) => {
+                    setSchoolName(val);
+                    clearError('schoolName');
+                  }}
                   placeholder="add school name"
                   placeholderTextColor="#9ca3af"
                 />
@@ -277,13 +353,18 @@ export default function EducationScreen({
                   />
                 </Svg>
               </View>
+              {!!errors.schoolName && (
+                <Text style={styles.errorText}>{errors.schoolName}</Text>
+              )}
             </View>
 
             {/* Field: Board Name (Dropdown) */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Board Name</Text>
+              <Text style={styles.fieldLabel}>
+                Board Name <Text style={styles.asterisk}>*</Text>
+              </Text>
               <TouchableOpacity
-                style={styles.inputBox}
+                style={[styles.inputBox, errors.boardName && styles.inputBoxError]}
                 activeOpacity={0.75}
                 onPress={() => setModalType('board')}
               >
@@ -307,34 +388,55 @@ export default function EducationScreen({
                   />
                 </Svg>
               </TouchableOpacity>
+              {!!errors.boardName && (
+                <Text style={styles.errorText}>{errors.boardName}</Text>
+              )}
             </View>
 
-            {/* Field: Board Name / Subject */}
+            {/* Field: Subjects */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Board Name</Text>
-              <View style={styles.inputBox}>
+              <Text style={styles.fieldLabel}>
+                Subjects <Text style={styles.asterisk}>*</Text>
+              </Text>
+              <View style={[styles.inputBox, errors.subject && styles.inputBoxError]}>
                 <TextInput
                   style={[styles.textInput, styles.italicInput]}
                   value={subject}
-                  onChangeText={setSubject}
-                  placeholder="add subject"
+                  onChangeText={(val) => {
+                    setSubject(val);
+                    clearError('subject');
+                  }}
+                  placeholder="add subjects (e.g. Maths, Physics, English)"
                   placeholderTextColor="#9ca3af"
                 />
               </View>
+              {!!errors.subject && (
+                <Text style={styles.errorText}>{errors.subject}</Text>
+              )}
             </View>
 
             {/* Field: Academic Score */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Academic Score</Text>
-              <View style={styles.inputBox}>
+              <Text style={styles.fieldLabel}>
+                Academic Score <Text style={styles.asterisk}>*</Text>
+              </Text>
+              <View
+                style={[styles.inputBox, errors.academicScore && styles.inputBoxError]}
+              >
                 <TextInput
                   style={[styles.textInput, styles.italicInput]}
                   value={academicScore}
-                  onChangeText={setAcademicScore}
-                  placeholder=""
+                  onChangeText={(val) => {
+                    setAcademicScore(val);
+                    clearError('academicScore');
+                  }}
+                  placeholder="e.g. 92% or 9.2 CGPA"
                   placeholderTextColor="#9ca3af"
                 />
               </View>
+              {!!errors.academicScore && (
+                <Text style={styles.errorText}>{errors.academicScore}</Text>
+              )}
             </View>
 
             <View style={{ height: 20 }} />
@@ -775,6 +877,30 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 15,
     fontWeight: '700',
+  },
+  inputBoxError: {
+    borderColor: '#ef4444',
+    backgroundColor: '#fef2f2',
+  },
+  errorText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#dc2626',
+    marginTop: 5,
+  },
+  errorBanner: {
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 14,
+  },
+  errorBannerText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#dc2626',
   },
 });
 

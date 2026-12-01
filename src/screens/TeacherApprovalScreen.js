@@ -53,7 +53,7 @@ export default function TeacherApprovalScreen({
         resizeMode="contain"
       />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Navigation Bar: Back Button & 3-Step Progress */}
         <View style={styles.topBar}>
           <BackButton onPress={onBack} size={32} />

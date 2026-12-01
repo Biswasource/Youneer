@@ -124,7 +124,7 @@ export default function TeacherCoursesScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" translucent backgroundColor="transparent" />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Navigation Bar: Back, Title, Notification Bell */}
         <View style={styles.topBar}>
           <BackButton onPress={onBack} size={34} />
@@ -178,6 +178,7 @@ export default function TeacherCoursesScreen({
             { paddingBottom: 110 + insets.bottom },
           ]}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           {/* Courses Count */}
           <Text style={styles.coursesCountText}>

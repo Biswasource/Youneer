@@ -84,22 +84,37 @@ export default function StudentMyProfileScreen({
   const [langModalVisible, setLangModalVisible] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
 
-  const fullName = userProfile.fullName || 'Sheik Ayaan Ali Khan Pathaan';
-  const phone = userProfile.mobileNumber || '+91 78789 89890';
-  const email = userProfile.email || 'ayaanali@gmail.com';
-  const dob = userProfile.dob || '03/02/2000';
-  const country = userProfile.country || 'India';
-  const school = userProfile.schoolName || 'Delhi public school, Gurgao';
-  const board = userProfile.board || 'CBSE';
+  const fullName = userProfile.fullName?.trim() || 'Student';
+  const phone = userProfile.mobileNumber || 'Not provided';
+  const email = userProfile.email || 'Not provided';
+  const dob = userProfile.dob || 'Not provided';
+  const country = userProfile.country || 'Not provided';
+  const school = userProfile.schoolName || 'Not provided';
+  const board = userProfile.boardName || userProfile.board || 'Not provided';
   const educationType = userProfile.selectedEducationType || 'Full Time';
   const whereToStudy =
     Array.isArray(userProfile.targetColleges) && userProfile.targetColleges.length > 0
       ? userProfile.targetColleges.join(', ')
-      : 'United state of America, Aus...';
+      : 'Not added';
   const goals =
     Array.isArray(userProfile.careerGoals) && userProfile.careerGoals.length > 0
       ? userProfile.careerGoals.join(', ')
-      : 'Software engineer, Data S...';
+      : 'Not added';
+
+  const completionCheckpoints = [
+    Boolean(userProfile.dob?.trim()),
+    Boolean(userProfile.country?.trim()),
+    Boolean(userProfile.schoolName?.trim()),
+    Boolean((userProfile.boardName || userProfile.board)?.trim()),
+    Boolean(userProfile.subject?.trim()),
+    Array.isArray(userProfile.skills) && userProfile.skills.length > 0,
+    Array.isArray(userProfile.careerGoals) && userProfile.careerGoals.length > 0,
+    Boolean(userProfile.fiveYearVision?.trim()),
+  ];
+  const filledCheckpoints = completionCheckpoints.filter(Boolean).length;
+  const profilePercent = userProfile.isProfileCompleted
+    ? 100
+    : Math.max(25, Math.round((filledCheckpoints / completionCheckpoints.length) * 100));
 
   const matchesSearch = (label, value = '') => {
     if (!searchQuery.trim()) return true;
@@ -263,9 +278,14 @@ export default function StudentMyProfileScreen({
                 </Txt>
                 <View style={styles.completionBarRow}>
                   <View style={styles.completionTrack}>
-                    <View style={styles.completionFill} />
+                    <View
+                      style={[
+                        styles.completionFill,
+                        { width: `${profilePercent}%` },
+                      ]}
+                    />
                   </View>
-                  <Txt style={styles.completionPercent}>75%</Txt>
+                  <Txt style={styles.completionPercent}>{profilePercent}%</Txt>
                 </View>
               </TouchableOpacity>
 
@@ -273,7 +293,7 @@ export default function StudentMyProfileScreen({
               <View style={styles.statsRow}>
                 <View style={styles.statCol}>
                   <Image
-                    source={require('../../assets/profile_edu_avatar.png')}
+                    source={require('../../assets/education_type_photo.png')}
                     style={styles.statIcon}
                     resizeMode="contain"
                   />
@@ -291,7 +311,7 @@ export default function StudentMyProfileScreen({
 
                 <View style={styles.statColWide}>
                   <Image
-                    source={require('../../assets/profile_briefcase.png')}
+                    source={require('../../assets/experience_profile.png')}
                     style={styles.statIcon}
                     resizeMode="contain"
                   />
@@ -314,7 +334,7 @@ export default function StudentMyProfileScreen({
 
                 <View style={styles.statCol}>
                   <Image
-                    source={require('../../assets/profile_coin.png')}
+                    source={require('../../assets/coin1.png')}
                     style={styles.statIcon}
                     resizeMode="contain"
                   />
@@ -427,7 +447,7 @@ export default function StudentMyProfileScreen({
               >
                 <View style={styles.standaloneLeft}>
                   <Image
-                    source={require('../../assets/profile_wallet_icon.png')}
+                    source={require('../../assets/wallet.png')}
                     style={styles.standaloneIcon}
                     resizeMode="contain"
                   />
@@ -446,7 +466,7 @@ export default function StudentMyProfileScreen({
               >
                 <View style={styles.standaloneLeft}>
                   <Image
-                    source={require('../../assets/profile_briefcase.png')}
+                    source={require('../../assets/experience_profile.png')}
                     style={styles.standaloneIcon}
                     resizeMode="contain"
                   />
@@ -1198,6 +1218,7 @@ function createStyles(s, windowWidth, insets, isTablet) {
       justifyContent: 'space-around',
       backgroundColor: '#ffffff',
       width: '92%',
+      maxWidth: 460,
       height: 66,
       borderRadius: 33,
       paddingHorizontal: 6,

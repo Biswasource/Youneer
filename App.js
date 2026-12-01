@@ -1,5 +1,11 @@
-import React, { useState, useRef } from 'react';
-import { View, StyleSheet, Animated } from 'react-native';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import {
+  View,
+  StyleSheet,
+  BackHandler,
+  Platform,
+  ToastAndroid,
+} from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import SplashScreen from './src/screens/SplashScreen';
 import LanguageScreen from './src/screens/LanguageScreen';
@@ -34,14 +40,24 @@ import AICompanionScreen from './src/screens/AICompanionScreen';
 import MyStuffScreen from './src/screens/MyStuffScreen';
 import ProfileCompletedScreen from './src/screens/ProfileCompletedScreen';
 import StudentMyProfileScreen from './src/screens/StudentMyProfileScreen';
+import SubjectDetailScreen from './src/screens/SubjectDetailScreen';
+import FindTutorScreen from './src/screens/FindTutorScreen';
+import TutorDetailScreen from './src/screens/TutorDetailScreen';
 import AnimatedScreenWrapper from './src/components/AnimatedScreenWrapper';
 
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState('splash'); // 'splash' | 'language' | 'createAccount' | 'accountDetails' | 'otp' | 'setPassword' | 'home'
-  const [aiReturnScreen, setAiReturnScreen] = useState('home');
+  const [history, setHistory] = useState(['splash']);
+  const [transitionDir, setTransitionDir] = useState('push');
+  const historyRef = useRef(history);
+  const backOverrideRef = useRef(null);
+  const lastBackPressRef = useRef(0);
+
+  const currentScreen = history[history.length - 1] || 'splash';
+  const [selectedSubject, setSelectedSubject] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [selectedRequest, setSelectedRequest] = useState(null);
+  const [selectedTutor, setSelectedTutor] = useState(null);
   const [userProfile, setUserProfile] = useState({
     language: 'en',
     profileType: 'student',
@@ -57,26 +73,142 @@ export default function App() {
     rawNumber: '',
     mobileNumber: '',
     email: '',
+    dob: '',
+    pinCode: '',
+    selectedEducationType: '',
+    boardName: '',
+    subject: '',
+    academicScore: '',
+    skills: [],
+    certificates: [],
+    takenTests: [],
+    careerGoals: [],
+    targetColleges: [],
+    targetCourses: [],
+    fiveYearVision: '',
+    isProfileCompleted: false,
   });
 
-  const navigateTo = (screen) => {
-    setCurrentScreen(screen);
-  };
+  const commitHistory = useCallback((updater, dir = 'push') => {
+    const next = updater(historyRef.current);
+    const safeNext = next.length > 0 ? next : ['language'];
+    historyRef.current = safeNext;
+    setTransitionDir(dir);
+    setHistory(safeNext);
+  }, []);
 
-  const openAICompanion = (fromScreen) => {
-    setAiReturnScreen(fromScreen || currentScreen || 'home');
+  const navigateTo = useCallback(
+    (screen, options = {}) => {
+      const { replace = false, resetRoot = false, isTabSwitch = false, setStack } = options;
+
+      if (setStack && Array.isArray(setStack) && setStack.length > 0) {
+        commitHistory(() => setStack, 'push');
+        return;
+      }
+
+      if (resetRoot) {
+        commitHistory(() => [screen], 'fade');
+        return;
+      }
+
+      if (isTabSwitch) {
+        commitHistory(
+          () => (screen === 'home' ? ['home'] : ['home', screen]),
+          'fade'
+        );
+        return;
+      }
+
+      if (replace) {
+        commitHistory((prev) => [...prev.slice(0, -1), screen], 'push');
+        return;
+      }
+
+      commitHistory(
+        (prev) => (prev[prev.length - 1] === screen ? prev : [...prev, screen]),
+        'push'
+      );
+    },
+    [commitHistory]
+  );
+
+  const registerBackHandler = useCallback((fn) => {
+    backOverrideRef.current = fn;
+    return () => {
+      if (backOverrideRef.current === fn) {
+        backOverrideRef.current = null;
+      }
+    };
+  }, []);
+
+  const goBack = useCallback(
+    (fallbackScreen) => {
+      if (backOverrideRef.current && backOverrideRef.current()) {
+        return true;
+      }
+
+      if (historyRef.current.length > 1) {
+        commitHistory((prev) => prev.slice(0, -1), 'pop');
+        return true;
+      }
+
+      const active = historyRef.current[historyRef.current.length - 1];
+      if (fallbackScreen && fallbackScreen !== active) {
+        commitHistory(() => [fallbackScreen], 'pop');
+        return true;
+      }
+
+      return false;
+    },
+    [commitHistory]
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+
+    const onHardwareBackPress = () => {
+      if (goBack()) {
+        return true;
+      }
+
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        BackHandler.exitApp();
+        return true;
+      }
+
+      lastBackPressRef.current = now;
+      ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
+      return true;
+    };
+
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      onHardwareBackPress
+    );
+
+    return () => subscription.remove();
+  }, [goBack]);
+
+  const openAICompanion = useCallback(() => {
     navigateTo('aiCompanion');
-  };
+  }, [navigateTo]);
+
+  const canGoBack = history.length > 1 || currentScreen === 'editCourse';
 
   const renderCurrentScreen = () => {
     switch (currentScreen) {
       case 'splash':
-        return <SplashScreen onContinue={() => navigateTo('language')} />;
+        return (
+          <SplashScreen
+            onContinue={() => navigateTo('language', { resetRoot: true })}
+          />
+        );
 
       case 'language':
         return (
           <LanguageScreen
-            onBack={() => navigateTo('splash')}
+            onBack={() => goBack()}
             onSelectLanguage={(lang) => {
               setUserProfile((prev) => ({ ...prev, language: lang }));
             }}
@@ -90,7 +222,7 @@ export default function App() {
       case 'createAccount':
         return (
           <CreateAccountScreen
-            onBack={() => navigateTo('language')}
+            onBack={() => goBack('language')}
             onContinue={(accountData) => {
               setUserProfile((prev) => ({ ...prev, ...accountData }));
               if (accountData.profileType === 'teacher') {
@@ -106,7 +238,7 @@ export default function App() {
         return (
           <TeacherContactScreen
             accountData={userProfile}
-            onBack={() => navigateTo('createAccount')}
+            onBack={() => goBack('createAccount')}
             onContinue={(contactData) => {
               setUserProfile((prev) => ({ ...prev, ...contactData }));
               navigateTo('teacherOtp');
@@ -126,7 +258,7 @@ export default function App() {
               userProfile.mobileNumber ||
               'meera@example.com'
             }
-            onBack={() => navigateTo('teacherContact')}
+            onBack={() => goBack('teacherContact')}
             onContinue={(otpData) => {
               setUserProfile((prev) => ({ ...prev, ...otpData }));
               navigateTo('teacherPassword');
@@ -138,7 +270,7 @@ export default function App() {
         return (
           <TeacherPasswordScreen
             accountData={userProfile}
-            onBack={() => navigateTo('teacherOtp')}
+            onBack={() => goBack('teacherOtp')}
             onContinue={(passwordData) => {
               setUserProfile((prev) => ({ ...prev, ...passwordData }));
               navigateTo('teacherApproval');
@@ -153,7 +285,7 @@ export default function App() {
         return (
           <TeacherApprovalScreen
             accountData={userProfile}
-            onBack={() => navigateTo('teacherPassword')}
+            onBack={() => goBack('teacherPassword')}
             onContinue={(approvalData) => {
               setUserProfile((prev) => ({ ...prev, ...approvalData }));
               navigateTo('home');
@@ -165,7 +297,7 @@ export default function App() {
         return (
           <AccountDetailsScreen
             accountData={userProfile}
-            onBack={() => navigateTo('createAccount')}
+            onBack={() => goBack('createAccount')}
             onContinue={(fullData) => {
               setUserProfile((prev) => ({ ...prev, ...fullData }));
               navigateTo('otp');
@@ -180,7 +312,7 @@ export default function App() {
         return (
           <OtpScreen
             phoneNumber={userProfile.mobileNumber || '+91 784 813 0003'}
-            onBack={() => navigateTo('accountDetails')}
+            onBack={() => goBack('accountDetails')}
             onContinue={(otpData) => {
               navigateTo('setPassword');
             }}
@@ -192,9 +324,7 @@ export default function App() {
           <SetPasswordScreen
             accountData={userProfile}
             onBack={() =>
-              navigateTo(
-                userProfile.profileType === 'teacher' ? 'teacherOtp' : 'otp'
-              )
+              goBack(userProfile.profileType === 'teacher' ? 'teacherOtp' : 'otp')
             }
             onContinue={(finalData) => {
               setUserProfile((prev) => ({ ...prev, ...finalData }));
@@ -211,17 +341,23 @@ export default function App() {
           return (
             <TeacherHomeScreen
               userProfile={userProfile}
-              onBack={() => navigateTo('teacherApproval')}
+              onBack={() => goBack('teacherApproval')}
               onViewAllCourses={() => navigateTo('teacherCourses')}
               onSelectCourse={(course) => {
                 setSelectedCourse(course);
                 navigateTo('courseDetails');
               }}
               onNavigateTab={(tab) => {
-                if (tab === 'students') navigateTo('teacherStudents');
-                if (tab === 'messages') navigateTo('teacherMessages');
-                if (tab === 'profile') navigateTo('teacherProfile');
-                if (tab === 'ai') openAICompanion('home');
+                if (tab === 'students') {
+                  navigateTo('teacherStudents', { isTabSwitch: true });
+                }
+                if (tab === 'messages') {
+                  navigateTo('teacherMessages', { isTabSwitch: true });
+                }
+                if (tab === 'profile') {
+                  navigateTo('teacherProfile', { isTabSwitch: true });
+                }
+                if (tab === 'ai') openAICompanion();
               }}
             />
           );
@@ -229,27 +365,90 @@ export default function App() {
         return (
           <HomeScreen
             userProfile={userProfile}
-            onBack={() => navigateTo('setPassword')}
+            onBack={() => goBack('setPassword')}
             onNavigateTab={(tab) => {
-              if (tab === 'myStuff') navigateTo('myStuff');
-              if (tab === 'profile') navigateTo('studentMyProfile');
+              if (tab === 'myStuff') navigateTo('myStuff', { isTabSwitch: true });
+              if (tab === 'teacher') navigateTo('findTutor');
+              if (tab === 'profile') {
+                navigateTo('studentMyProfile', { isTabSwitch: true });
+              }
             }}
             onPressEducation={() => navigateTo('education')}
             onPressSkills={() => navigateTo('skills')}
             onPressGoals={() => navigateTo('goals')}
-            onPressAI={() => openAICompanion('home')}
+            onPressAI={() => openAICompanion()}
+            onPressSubject={(subj) => {
+              setSelectedSubject(subj);
+              navigateTo('subjectDetail');
+            }}
+            onSelectTutor={(tutor) => {
+              setSelectedTutor(tutor);
+              navigateTo('tutorDetail');
+            }}
+          />
+        );
+
+      case 'subjectDetail':
+        return (
+          <SubjectDetailScreen
+            subject={selectedSubject || {}}
+            onBack={() => goBack('home')}
+            onSeeAllMentors={() => navigateTo('findTutor')}
+            onSelectTutor={(tutor) => {
+              setSelectedTutor(tutor);
+              navigateTo('tutorDetail');
+            }}
+          />
+        );
+
+      case 'findTutor':
+        return (
+          <FindTutorScreen
+            onBack={() => goBack('home')}
+            onNavigateTab={(tab) => {
+              if (tab === 'home') navigateTo('home', { isTabSwitch: true });
+              if (tab === 'myStuff') navigateTo('myStuff', { isTabSwitch: true });
+              if (tab === 'profile') {
+                navigateTo('studentMyProfile', { isTabSwitch: true });
+              }
+            }}
+            onPressAI={() => openAICompanion()}
+            onSelectTutor={(tutor) => {
+              setSelectedTutor(tutor);
+              navigateTo('tutorDetail');
+            }}
+          />
+        );
+
+      case 'tutorDetail':
+        return (
+          <TutorDetailScreen
+            tutor={selectedTutor || {}}
+            onBack={() => goBack('findTutor')}
+            onNavigateTab={(tab) => {
+              if (tab === 'home') navigateTo('home', { isTabSwitch: true });
+              if (tab === 'myStuff') navigateTo('myStuff', { isTabSwitch: true });
+              if (tab === 'teacher') navigateTo('findTutor');
+              if (tab === 'profile') {
+                navigateTo('studentMyProfile', { isTabSwitch: true });
+              }
+            }}
+            onPressAI={() => openAICompanion()}
           />
         );
 
       case 'myStuff':
         return (
           <MyStuffScreen
-            onBack={() => navigateTo('home')}
+            onBack={() => goBack('home')}
             onNavigateTab={(tab) => {
-              if (tab === 'home') navigateTo('home');
-              if (tab === 'profile') navigateTo('studentMyProfile');
+              if (tab === 'home') navigateTo('home', { isTabSwitch: true });
+              if (tab === 'teacher') navigateTo('findTutor');
+              if (tab === 'profile') {
+                navigateTo('studentMyProfile', { isTabSwitch: true });
+              }
             }}
-            onPressAI={() => openAICompanion('myStuff')}
+            onPressAI={() => openAICompanion()}
           />
         );
 
@@ -257,26 +456,31 @@ export default function App() {
         return (
           <StudentMyProfileScreen
             userProfile={userProfile}
-            onBack={() => navigateTo('home')}
+            onBack={() => goBack('home')}
             onNavigateTab={(tab) => {
-              if (tab === 'home') navigateTo('home');
-              if (tab === 'myStuff') navigateTo('myStuff');
+              if (tab === 'home') navigateTo('home', { isTabSwitch: true });
+              if (tab === 'myStuff') navigateTo('myStuff', { isTabSwitch: true });
+              if (tab === 'teacher') navigateTo('findTutor');
             }}
             onPressCompleteProfile={() => navigateTo('education')}
-            onPressAI={() => openAICompanion('studentMyProfile')}
-            onLogout={() => navigateTo('splash')}
+            onPressAI={() => openAICompanion()}
+            onLogout={() => navigateTo('language', { resetRoot: true })}
           />
         );
 
       case 'teacherStudents':
         return (
           <TeacherStudentsScreen
-            onBack={() => navigateTo('home')}
+            onBack={() => goBack('home')}
             onNavigateTab={(tab) => {
-              if (tab === 'home') navigateTo('home');
-              if (tab === 'messages') navigateTo('teacherMessages');
-              if (tab === 'profile') navigateTo('teacherProfile');
-              if (tab === 'ai') openAICompanion('teacherStudents');
+              if (tab === 'home') navigateTo('home', { isTabSwitch: true });
+              if (tab === 'messages') {
+                navigateTo('teacherMessages', { isTabSwitch: true });
+              }
+              if (tab === 'profile') {
+                navigateTo('teacherProfile', { isTabSwitch: true });
+              }
+              if (tab === 'ai') openAICompanion();
             }}
             onSelectStudent={(student) => {
               setSelectedStudent(student);
@@ -297,7 +501,7 @@ export default function App() {
         return (
           <StudentRequestScreen
             request={selectedRequest || {}}
-            onBack={() => navigateTo('teacherStudents')}
+            onBack={() => goBack('teacherStudents')}
             onConnect={() => {
               setSelectedStudent({
                 name: selectedRequest?.studentName || 'Zain Ahmed',
@@ -312,7 +516,7 @@ export default function App() {
         return (
           <StudentProfileScreen
             student={selectedStudent || {}}
-            onBack={() => navigateTo('teacherStudents')}
+            onBack={() => goBack('teacherStudents')}
             onMessage={() => navigateTo('connectStudent')}
           />
         );
@@ -321,8 +525,8 @@ export default function App() {
         return (
           <ConnectStudentScreen
             student={selectedStudent || {}}
-            onBack={() => navigateTo('studentProfile')}
-            onNotNow={() => navigateTo('studentProfile')}
+            onBack={() => goBack('studentProfile')}
+            onNotNow={() => goBack('studentProfile')}
             onConfirm={() => navigateTo('coinsSpent')}
           />
         );
@@ -333,7 +537,11 @@ export default function App() {
             student={selectedStudent || {}}
             spentAmount={59}
             beforeBalance={100}
-            onContinueToChat={() => navigateTo('teacherChat')}
+            onContinueToChat={() =>
+              navigateTo('teacherChat', {
+                setStack: ['home', 'teacherMessages', 'teacherChat'],
+              })
+            }
           />
         );
 
@@ -341,19 +549,23 @@ export default function App() {
         return (
           <TeacherChatScreen
             student={selectedStudent || {}}
-            onBack={() => navigateTo('teacherMessages')}
+            onBack={() => goBack('teacherMessages')}
           />
         );
 
       case 'teacherMessages':
         return (
           <TeacherMessagesScreen
-            onBack={() => navigateTo('home')}
+            onBack={() => goBack('home')}
             onNavigateTab={(tab) => {
-              if (tab === 'home') navigateTo('home');
-              if (tab === 'students') navigateTo('teacherStudents');
-              if (tab === 'profile') navigateTo('teacherProfile');
-              if (tab === 'ai') openAICompanion('teacherMessages');
+              if (tab === 'home') navigateTo('home', { isTabSwitch: true });
+              if (tab === 'students') {
+                navigateTo('teacherStudents', { isTabSwitch: true });
+              }
+              if (tab === 'profile') {
+                navigateTo('teacherProfile', { isTabSwitch: true });
+              }
+              if (tab === 'ai') openAICompanion();
             }}
             onSelectConversation={(student) => {
               setSelectedStudent(student);
@@ -366,23 +578,28 @@ export default function App() {
         return (
           <TeacherProfileScreen
             userProfile={userProfile}
-            onBack={() => navigateTo('home')}
+            onBack={() => goBack('home')}
             onNavigateTab={(tab) => {
-              if (tab === 'home') navigateTo('home');
-              if (tab === 'students') navigateTo('teacherStudents');
-              if (tab === 'messages') navigateTo('teacherMessages');
-              if (tab === 'ai') openAICompanion('teacherProfile');
+              if (tab === 'home') navigateTo('home', { isTabSwitch: true });
+              if (tab === 'students') {
+                navigateTo('teacherStudents', { isTabSwitch: true });
+              }
+              if (tab === 'messages') {
+                navigateTo('teacherMessages', { isTabSwitch: true });
+              }
+              if (tab === 'ai') openAICompanion();
             }}
             onExplorePremium={() => navigateTo('teacherPremium')}
             onOpenWallet={() => alert('Wallet details')}
+            onLogout={() => navigateTo('language', { resetRoot: true })}
           />
         );
 
       case 'teacherPremium':
         return (
           <TeacherPremiumScreen
-            onBack={() => navigateTo('teacherProfile')}
-            onMaybeLater={() => navigateTo('teacherProfile')}
+            onBack={() => goBack('teacherProfile')}
+            onMaybeLater={() => goBack('teacherProfile')}
             onExplorePlans={() => navigateTo('teacherPremiumPlans')}
           />
         );
@@ -390,10 +607,12 @@ export default function App() {
       case 'teacherPremiumPlans':
         return (
           <TeacherPremiumPlansScreen
-            onBack={() => navigateTo('teacherPremium')}
+            onBack={() => goBack('teacherPremium')}
             onContinueWithPlan={(plan) => {
               alert(`Subscribed to ${plan} plan!`);
-              navigateTo('teacherProfile');
+              navigateTo('teacherProfile', {
+                setStack: ['home', 'teacherProfile'],
+              });
             }}
             onSetUpGroup={() => {
               alert('Set up group collaborative flow');
@@ -404,7 +623,7 @@ export default function App() {
       case 'teacherCourses':
         return (
           <TeacherCoursesScreen
-            onBack={() => navigateTo('home')}
+            onBack={() => goBack('home')}
             onCreateCourse={() => {
               setSelectedCourse(null);
               navigateTo('editCourse');
@@ -420,7 +639,7 @@ export default function App() {
         return (
           <TeacherCourseDetailsScreen
             course={selectedCourse || {}}
-            onBack={() => navigateTo('teacherCourses')}
+            onBack={() => goBack('teacherCourses')}
             onEditCourse={() => navigateTo('editCourse')}
           />
         );
@@ -429,15 +648,13 @@ export default function App() {
         return (
           <TeacherEditCourseScreen
             course={selectedCourse || {}}
-            onBack={() => {
-              if (selectedCourse) navigateTo('courseDetails');
-              else navigateTo('teacherCourses');
-            }}
+            onBack={() => goBack(selectedCourse ? 'courseDetails' : 'teacherCourses')}
+            onRegisterBackHandler={registerBackHandler}
             onSave={(updatedCourse) => {
               setSelectedCourse((prev) => ({ ...(prev || {}), ...updatedCourse }));
             }}
             onViewCourse={() => {
-              navigateTo('courseDetails');
+              navigateTo('courseDetails', { replace: true });
             }}
           />
         );
@@ -446,9 +663,13 @@ export default function App() {
         return (
           <EducationScreen
             userProfile={userProfile}
-            onBack={() => navigateTo('home')}
+            onBack={() => goBack('home')}
             onContinue={(educationData) => {
-              setUserProfile((prev) => ({ ...prev, ...educationData }));
+              setUserProfile((prev) => ({
+                ...prev,
+                ...educationData,
+                board: educationData.boardName || educationData.board || prev.board,
+              }));
               navigateTo('skills');
             }}
           />
@@ -458,7 +679,7 @@ export default function App() {
         return (
           <SkillsScreen
             userProfile={userProfile}
-            onBack={() => navigateTo('home')}
+            onBack={() => goBack('home')}
             onContinue={(skillsData) => {
               setUserProfile((prev) => ({ ...prev, ...skillsData }));
               navigateTo('goals');
@@ -470,7 +691,7 @@ export default function App() {
         return (
           <GoalsScreen
             userProfile={userProfile}
-            onBack={() => navigateTo('home')}
+            onBack={() => goBack('home')}
             onContinue={(goalsData) => {
               setUserProfile((prev) => ({ ...prev, ...goalsData }));
               navigateTo('profileCompleted');
@@ -482,8 +703,11 @@ export default function App() {
         return (
           <ProfileCompletedScreen
             userProfile={userProfile}
-            onBack={() => navigateTo('goals')}
-            onContinue={() => navigateTo('home')}
+            onBack={() => goBack('goals')}
+            onContinue={() => {
+              setUserProfile((prev) => ({ ...prev, isProfileCompleted: true }));
+              navigateTo('home', { resetRoot: true });
+            }}
           />
         );
 
@@ -491,12 +715,16 @@ export default function App() {
         return (
           <AICompanionScreen
             userProfile={userProfile}
-            onBack={() => navigateTo(aiReturnScreen || 'home')}
+            onBack={() => goBack('home')}
           />
         );
 
       default:
-        return <SplashScreen onContinue={() => navigateTo('language')} />;
+        return (
+          <SplashScreen
+            onContinue={() => navigateTo('language', { resetRoot: true })}
+          />
+        );
     }
   };
 
@@ -508,7 +736,12 @@ export default function App() {
           currentScreen === 'splash' ? styles.bgSplash : styles.bgLight,
         ]}
       >
-        <AnimatedScreenWrapper key={currentScreen}>
+        <AnimatedScreenWrapper
+          key={currentScreen}
+          direction={transitionDir}
+          canGoBack={canGoBack}
+          onSwipeBack={goBack}
+        >
           {renderCurrentScreen()}
         </AnimatedScreenWrapper>
       </View>

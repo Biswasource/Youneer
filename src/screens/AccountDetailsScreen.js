@@ -105,7 +105,7 @@ export default function AccountDetailsScreen({
         resizeMode="contain"
       />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Navigation Bar: Back Button & 3-Step Progress */}
         <View style={styles.topBar}>
           <BackButton onPress={onBack} size={32} />
@@ -645,6 +645,7 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     width: '100%',
+    maxWidth: 420,
     maxHeight: '80%',
     backgroundColor: '#ffffff',
     borderRadius: 20,

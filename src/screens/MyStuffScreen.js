@@ -81,9 +81,6 @@ const INITIAL_FILES = [
   { id: 'f2', name: 'EconomicsReport.doc', size: '25.06MB', date: '28 Oct' },
   { id: 'f3', name: 'ArtPortfolio.zip', size: '25.06MB', date: '28 Oct' },
   { id: 'f4', name: 'MathAllChapter.pdf', size: '25.06MB', date: '28 Oct' },
-  { id: 'f5', name: 'HistoryTimeline.pptx', size: '25.06MB', date: '28 Oct' },
-  { id: 'f6', name: 'PhysicsFormulas.xlsx', size: '25.06MB', date: '28 Oct' },
-  { id: 'f7', name: 'ProgrammingTutorial.pdf', size: '25.06MB', date: '28 Oct' },
 ];
 
 // Dark folded document badge icon with "PDF" text inside (matching screenshot)
@@ -277,7 +274,7 @@ export default function MyStuffScreen({
             styles.scrollContent,
             {
               paddingHorizontal: isSmallScreen ? 14 : 18,
-              paddingBottom: 112 + insets.bottom,
+              paddingBottom: 148 + insets.bottom,
             },
           ]}
           showsVerticalScrollIndicator={false}
@@ -1220,6 +1217,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     backgroundColor: '#ffffff',
     width: '92%',
+    maxWidth: 460,
     height: 66,
     borderRadius: 33,
     paddingHorizontal: 6,
@@ -1289,6 +1287,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: '100%',
+    maxWidth: 380,
     backgroundColor: '#ffffff',
     borderRadius: 20,
     padding: 20,

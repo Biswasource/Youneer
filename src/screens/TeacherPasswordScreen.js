@@ -80,7 +80,7 @@ export default function TeacherPasswordScreen({
         resizeMode="contain"
       />
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Top Navigation Bar: Back Button & 3-Step Progress (All 3 segments active/complete) */}
         <View style={styles.topBar}>
           <BackButton onPress={onBack} size={32} />

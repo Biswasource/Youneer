@@ -78,9 +78,9 @@ export default function RewardModal({
               },
             ]}
           >
-            {/* Sunburst Rays behind the avatar medallion */}
+            {/* Golden Shine Rays behind the avatar medallion */}
             <Image
-              source={require('../../assets/sunburst_hd.png')}
+              source={require('../../assets/shine.png')}
               style={styles.sunburstRays}
               resizeMode="contain"
             />
@@ -166,21 +166,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 24,
+    paddingTop: 100,
+    paddingBottom: 28,
   },
   contentContainer: {
     width: '100%',
     maxWidth: 340,
     alignItems: 'center',
     position: 'relative',
-    marginTop: 20,
   },
   sunburstRays: {
     position: 'absolute',
-    top: -70,
-    width: 260,
-    height: 160,
-    opacity: 0.95,
+    top: -132,
+    width: 290,
+    height: 170,
+    opacity: 0.98,
+    zIndex: 1,
   },
   card: {
     width: '100%',
@@ -191,6 +192,7 @@ const styles = StyleSheet.create({
     paddingBottom: 22,
     alignItems: 'center',
     position: 'relative',
+    zIndex: 2,
     ...Platform.select({
       ios: {
         shadowColor: '#000000',

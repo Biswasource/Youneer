@@ -127,6 +127,7 @@ export default function TeacherChatScreen({
               { paddingHorizontal: isSmallScreen ? 14 : 20 },
             ]}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           >
             <View style={styles.responsiveInner}>
               {/* TODAY Divider */}
